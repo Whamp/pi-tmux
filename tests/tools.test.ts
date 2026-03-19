@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { TmuxClient } from "../extensions/tmux.js";
+import type { TmuxClient, ExecFn } from "../extensions/tmux.js";
 import { wireTools } from "../extensions/tools.js";
 
 // ─── Test helpers ───────────────────────────────────────────────────
@@ -44,12 +44,18 @@ function createFakePi() {
   };
 }
 
+function createFakeExec(): ExecFn & ReturnType<typeof vi.fn> {
+  return vi.fn().mockResolvedValue({ stdout: "", stderr: "", code: 0 }) as any;
+}
+
 function setup() {
   const client = createFakeClient();
   const pi = createFakePi();
-  wireTools(pi as any, client as any);
+  const exec = createFakeExec();
+  wireTools(pi as any, client as any, exec);
   const tool = pi.tools.get("tmux_workspace")!;
-  return { client, pi, tool };
+  const notifyTool = pi.tools.get("tmux_notify")!;
+  return { client, pi, exec, tool, notifyTool };
 }
 
 async function execute(tool: RegisteredTool, params: Record<string, any>): Promise<any> {
@@ -296,5 +302,107 @@ describe("tmux_workspace: unknown action", () => {
     const result = await execute(tool, { action: "bogus" });
 
     expect(result.content[0].text).toContain("Unknown action");
+  });
+});
+
+// ─── tmux_notify registration ───────────────────────────────────────
+
+describe("tmux_notify registration", () => {
+  it("registers tmux_notify tool", () => {
+    const { pi } = setup();
+    expect(pi.tools.has("tmux_notify")).toBe(true);
+  });
+
+  it("has a description mentioning notify-send", () => {
+    const { notifyTool } = setup();
+    expect(notifyTool.description).toContain("notification");
+  });
+});
+
+// ─── Cycle 1: Basic notification (title + body) ────────────────────
+
+describe("tmux_notify: basic notification", () => {
+  it("calls notify-send with title and body", async () => {
+    const { exec, notifyTool } = setup();
+
+    const result = await execute(notifyTool, { title: "Build done", body: "All tests passed" });
+
+    expect(exec).toHaveBeenCalledWith("notify-send", [
+      "--app-name=pi",
+      "Build done",
+      "All tests passed",
+    ]);
+    expect(result.content[0].text).toBe("Notification sent");
+  });
+});
+
+// ─── Cycle 2: Optional body ────────────────────────────────────────
+
+describe("tmux_notify: optional body", () => {
+  it("calls notify-send with title only when body is omitted", async () => {
+    const { exec, notifyTool } = setup();
+
+    const result = await execute(notifyTool, { title: "Done" });
+
+    expect(exec).toHaveBeenCalledWith("notify-send", [
+      "--app-name=pi",
+      "Done",
+    ]);
+    expect(result.content[0].text).toBe("Notification sent");
+  });
+});
+
+// ─── Cycle 3: Urgency mapping ──────────────────────────────────────
+
+describe("tmux_notify: urgency", () => {
+  it("passes --urgency=low when urgency is 'low'", async () => {
+    const { exec, notifyTool } = setup();
+
+    await execute(notifyTool, { title: "FYI", urgency: "low" });
+
+    expect(exec).toHaveBeenCalledWith("notify-send", [
+      "--app-name=pi",
+      "--urgency=low",
+      "FYI",
+    ]);
+  });
+
+  it("passes --urgency=critical when urgency is 'critical'", async () => {
+    const { exec, notifyTool } = setup();
+
+    await execute(notifyTool, { title: "Alert", body: "Disk full", urgency: "critical" });
+
+    expect(exec).toHaveBeenCalledWith("notify-send", [
+      "--app-name=pi",
+      "--urgency=critical",
+      "Alert",
+      "Disk full",
+    ]);
+  });
+
+  it("passes --urgency=normal when urgency is 'normal'", async () => {
+    const { exec, notifyTool } = setup();
+
+    await execute(notifyTool, { title: "Info", urgency: "normal" });
+
+    expect(exec).toHaveBeenCalledWith("notify-send", [
+      "--app-name=pi",
+      "--urgency=normal",
+      "Info",
+    ]);
+  });
+});
+
+// ─── Error handling ────────────────────────────────────────────────
+
+describe("tmux_notify: error handling", () => {
+  it("returns error message when exec fails", async () => {
+    const { exec, notifyTool } = setup();
+    (exec as any).mockRejectedValueOnce(new Error("notify-send not found"));
+
+    const result = await execute(notifyTool, { title: "Test" });
+
+    expect(result.content[0].text).toContain("Error");
+    expect(result.content[0].text).toContain("notify-send not found");
   });
 });

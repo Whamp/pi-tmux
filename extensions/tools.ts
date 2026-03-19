@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
 import { truncateTail } from "@mariozechner/pi-coding-agent";
 import { StringEnum } from "@mariozechner/pi-ai";
 import { Type } from "@sinclair/typebox";
-import type { TmuxClient } from "./tmux.js";
+import type { TmuxClient, ExecFn } from "./tmux.js";
 
 function result(text: string): { content: { type: "text"; text: string }[]; details: undefined } {
   return { content: [{ type: "text", text }], details: undefined };
@@ -12,7 +12,7 @@ function error(msg: string) {
   return result(`Error: ${msg}`);
 }
 
-export function wireTools(pi: ExtensionAPI, client: TmuxClient): void {
+export function wireTools(pi: ExtensionAPI, client: TmuxClient, exec: ExecFn): void {
   pi.registerTool({
     name: "tmux_workspace",
     label: "tmux workspace",
@@ -124,6 +124,35 @@ export function wireTools(pi: ExtensionAPI, client: TmuxClient): void {
 
         default:
           return error(`Unknown action: ${params.action}`);
+      }
+    },
+  });
+
+  pi.registerTool({
+    name: "tmux_notify",
+    label: "tmux notify",
+    description:
+      "Send a desktop notification to the user via notify-send. Use when you need to explicitly get the user's attention — e.g. a long task finished, something needs review, or you have a question.",
+    parameters: Type.Object({
+      title: Type.String({ description: "Notification title" }),
+      body: Type.Optional(Type.String({ description: "Notification body text" })),
+      urgency: Type.Optional(
+        StringEnum(["low", "normal", "critical"] as const, {
+          description: "Notification urgency (default: normal)",
+        }),
+      ),
+    }),
+    async execute(_toolCallId, params) {
+      const args = ["--app-name=pi"];
+      if (params.urgency) args.push(`--urgency=${params.urgency}`);
+      args.push(params.title);
+      if (params.body) args.push(params.body);
+
+      try {
+        await exec("notify-send", args);
+        return result("Notification sent");
+      } catch (err) {
+        return error((err as Error).message);
       }
     },
   });
