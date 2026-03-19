@@ -1,6 +1,6 @@
 # pi-tmux
 
-A [pi](https://github.com/nicholasgasior/pi-coding-agent) extension for tmux — context-aware desktop notifications, pane border status, and LLM-callable workspace tools via the tmux CLI.
+A [pi](https://github.com/mariozechner/pi-coding-agent) extension for tmux — context-aware desktop notifications, pane border status, and LLM-callable workspace tools via the tmux CLI.
 
 ## Features
 

@@ -118,6 +118,16 @@ describe("tmux_workspace: create_session", () => {
     expect(result.content[0].text).toContain("session_name");
     expect(result.content[0].text).toMatch(/required|error/i);
   });
+
+  it("returns error when tmux create_session fails", async () => {
+    const { client, tool } = setup();
+    client.run.mockResolvedValueOnce(null);
+
+    const result = await execute(tool, { action: "create_session", session_name: "dev" });
+
+    expect(result.content[0].text).toContain("Error");
+    expect(result.content[0].text).toContain("Failed to create session");
+  });
 });
 
 describe("tmux_workspace: create_window", () => {
@@ -136,6 +146,16 @@ describe("tmux_workspace: create_window", () => {
     await execute(tool, { action: "create_window", cwd: "/tmp/work" });
 
     expect(client.run).toHaveBeenCalledWith(["new-window", "-c", "/tmp/work"]);
+  });
+
+  it("returns error when tmux create_window fails", async () => {
+    const { client, tool } = setup();
+    client.run.mockResolvedValueOnce(null);
+
+    const result = await execute(tool, { action: "create_window" });
+
+    expect(result.content[0].text).toContain("Error");
+    expect(result.content[0].text).toContain("Failed to create window");
   });
 });
 
@@ -404,5 +424,15 @@ describe("tmux_notify: error handling", () => {
 
     expect(result.content[0].text).toContain("Error");
     expect(result.content[0].text).toContain("notify-send not found");
+  });
+
+  it("returns error when notify-send exits non-zero", async () => {
+    const { exec, notifyTool } = setup();
+    (exec as any).mockResolvedValueOnce({ stdout: "", stderr: "cannot open display", code: 1 });
+
+    const result = await execute(notifyTool, { title: "Test" });
+
+    expect(result.content[0].text).toContain("Error");
+    expect(result.content[0].text).toContain("cannot open display");
   });
 });

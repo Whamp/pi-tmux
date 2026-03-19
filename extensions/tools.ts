@@ -68,14 +68,16 @@ export function wireTools(pi: ExtensionAPI, client: TmuxClient, exec: ExecFn): v
 
         case "create_session": {
           if (!params.session_name) return error("session_name is required for create_session action");
-          await client.run(["new-session", "-d", "-s", params.session_name]);
+          const createResult = await client.run(["new-session", "-d", "-s", params.session_name]);
+          if (createResult === null) return error(`Failed to create session "${params.session_name}"`);
           return result(`Created session "${params.session_name}"`);
         }
 
         case "create_window": {
           const args = ["new-window"];
           if (params.cwd) args.push("-c", params.cwd);
-          await client.run(args);
+          const createResult = await client.run(args);
+          if (createResult === null) return error("Failed to create window");
           return result("Created window");
         }
 
@@ -149,7 +151,11 @@ export function wireTools(pi: ExtensionAPI, client: TmuxClient, exec: ExecFn): v
       if (params.body) args.push(params.body);
 
       try {
-        await exec("notify-send", args);
+        const execResult = await exec("notify-send", args);
+        if (execResult.code !== 0) {
+          const stderr = execResult.stderr.trim();
+          return error(stderr || `notify-send exited with code ${execResult.code}`);
+        }
         return result("Notification sent");
       } catch (err) {
         return error((err as Error).message);

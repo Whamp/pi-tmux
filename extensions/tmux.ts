@@ -83,7 +83,11 @@ export class TmuxClient {
   async listWindows(session?: string): Promise<WindowInfo[]> {
     const format = `#{window_index}${SEP}#{window_name}${SEP}#{window_active}${SEP}#{window_panes}`;
     const args = ["list-windows", "-F", format];
-    if (session) args.push("-t", session);
+    if (session) {
+      args.push("-t", session);
+    } else {
+      args.push("-a");
+    }
     const output = await this.run(args);
     if (!output) return [];
     return parseLines(output, (parts) => ({
@@ -97,7 +101,11 @@ export class TmuxClient {
   async listPanes(target?: string): Promise<PaneInfo[]> {
     const format = `#{pane_id}${SEP}#{pane_index}${SEP}#{pane_active}${SEP}#{pane_width}${SEP}#{pane_height}${SEP}#{pane_current_path}${SEP}#{pane_title}`;
     const args = ["list-panes", "-F", format];
-    if (target) args.push("-t", target);
+    if (target) {
+      args.push("-t", target);
+    } else {
+      args.push("-a");
+    }
     const output = await this.run(args);
     if (!output) return [];
     return parseLines(output, (parts) => ({

@@ -66,6 +66,7 @@ export async function clearStatus(client: TmuxClient): Promise<void> {
 export function wireStatus(pi: ExtensionAPI, client: TmuxClient): void {
   let currentModel = "";
   let currentTokens: string | null = null;
+  let currentState = "Idle";
 
   function tokenLabel(usage: ContextUsage | undefined): string | null {
     if (!usage || usage.tokens === null) return null;
@@ -77,30 +78,33 @@ export function wireStatus(pi: ExtensionAPI, client: TmuxClient): void {
     if (ctx.model) {
       currentModel = shortModelName(ctx.model);
     }
-    await updateStatus(client, currentModel, "Idle");
+    currentState = "Idle";
+    await updateStatus(client, currentModel, currentState);
   });
 
   pi.on("model_select", async (event) => {
     if (!client.available) return;
     currentModel = shortModelName(event.model);
-    await updateStatus(client, currentModel, "Idle", currentTokens);
+    await updateStatus(client, currentModel, currentState, currentTokens);
   });
 
   pi.on("agent_start", async () => {
     if (!client.available) return;
-    await updateStatus(client, currentModel, "Running", currentTokens);
+    currentState = "Running";
+    await updateStatus(client, currentModel, currentState, currentTokens);
   });
 
   pi.on("agent_end", async (_event, ctx) => {
     if (!client.available) return;
+    currentState = "Idle";
     currentTokens = tokenLabel(ctx.getContextUsage());
-    await updateStatus(client, currentModel, "Idle", currentTokens);
+    await updateStatus(client, currentModel, currentState, currentTokens);
   });
 
   pi.on("turn_end", async (_event, ctx) => {
     if (!client.available) return;
     currentTokens = tokenLabel(ctx.getContextUsage());
-    await updateStatus(client, currentModel, "Idle", currentTokens);
+    await updateStatus(client, currentModel, currentState, currentTokens);
   });
 
   pi.on("session_shutdown", async () => {

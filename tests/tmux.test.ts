@@ -182,6 +182,7 @@ describe("TmuxClient.listWindows()", () => {
     const windows = await client.listWindows();
 
     expect(calls[0].args[0]).toBe("list-windows");
+    expect(calls[0].args).toContain("-a");
     expect(calls[0].args).toContain("-F");
     expect(windows).toEqual([
       { index: 0, name: "editor", active: true, panes: 2 },
@@ -197,6 +198,7 @@ describe("TmuxClient.listWindows()", () => {
 
     await client.listWindows("work");
 
+    expect(calls[0].args).not.toContain("-a");
     expect(calls[0].args).toContain("-t");
     expect(calls[0].args).toContain("work");
   });
@@ -224,6 +226,7 @@ describe("TmuxClient.listPanes()", () => {
     const panes = await client.listPanes();
 
     expect(calls[0].args[0]).toBe("list-panes");
+    expect(calls[0].args).toContain("-a");
     expect(calls[0].args).toContain("-F");
     expect(panes).toEqual([
       {
@@ -255,6 +258,7 @@ describe("TmuxClient.listPanes()", () => {
 
     await client.listPanes("main:0");
 
+    expect(calls[0].args).not.toContain("-a");
     expect(calls[0].args).toContain("-t");
     expect(calls[0].args).toContain("main:0");
   });
