@@ -1,0 +1,17 @@
+{
+  "name": "pi-tmux",
+  "version": "0.1.0",
+  "description": "Pi extension for tmux — context-aware notifications, pane title status, and workspace tools via the tmux CLI",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./extensions"]
+  },
+  "peerDependencies": {
+    "@mariozechner/pi-coding-agent": "*",
+    "@mariozechner/pi-ai": "*"
+  },
+  "devDependencies": {
+    "vitest": "^3.1.1",
+    "@sinclair/typebox": "^0.34.33"
+  }
+}
